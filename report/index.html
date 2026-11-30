@@ -401,8 +401,26 @@ details[open] summary { margin-bottom: 10px; }
     const en = d.entries;
     const maxShare = maxOf(en, 'share');
     out.push(`<section class="card" id="s-entry">
-      ${head('3', 's-entry', '怎麼把人拉進車款', '導進車款頁的點擊，來自哪些入口；以及每個入口被看到後有多少人點。')}
+      ${head('3', 's-entry', '怎麼把人拉進車款', '先看看過車款頁的人是從哪裡進站的，再看站內有哪些入口把人導進車款頁。')}
       ${conclusion('3')}
+      ${(() => {
+        const L = d.models.all.landing;
+        if (!L || !L.n) return '';
+        const seg = [['direct', '直接落在車款頁', 'var(--viz-1)'], ['home', '從首頁進來', 'var(--viz-8)'], ['other', '從其他頁進來', 'var(--ink-faint)']];
+        const rows = DATA.meta.models.map(k => ({ k, l: (d.models[k] || {}).landing })).filter(x => x.l && x.l.n >= 30).sort((a, b) => b.l.direct - a.l.direct);
+        return `<div class="two">
+          <div class="block">
+            <h3>看過車款頁的人，第一頁在哪裡${tip('看過任一車款頁的工作階段，進站的第一頁是哪裡（用 GA4 自動標記的工作階段第一頁判斷）。「直接落在車款頁」＝第一頁就是車款頁；「從首頁進來」＝第一頁是首頁；「從其他頁進來」＝第一頁是全車系比較、LEXUS LINK+、電動化、活動頁、新聞等。資料期間是整段前測，不受下方入口表只計 11/17 起的限制。')}</h3>
+            <div class="split" role="img" aria-label="${seg.map(([k, l]) => `${l} ${pct(L[k])}`).join('，')}">${seg.map(([k, l, c]) => `<div style="width:${((L[k] || 0) * 100).toFixed(1)}%;background:${c}"></div>`).join('')}</div>
+            <div class="legend">${seg.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} <b class="num">${pct(L[k])}</b></span>`).join('')}</div>
+            <p class="desc">${int(L.n)} 個看過車款頁的工作階段。</p>
+          </div>
+          <div class="block">
+            <h3>各車款：一進站就落在該車款頁的比例${tip('看過該車款頁的工作階段（以工作階段 × 車款計），進站第一頁就是該車款頁的比例。比例低代表多數人是從站內其他地方（首頁、選單、其他車款頁）才走進來的。工作階段少於 30 的車款不列出。')}</h3>
+            <div class="bars">${rows.map(x => barRow(x.k, x.l.direct, 1, pct(x.l.direct), `${int(x.l.n)} 個工作階段`)).join('')}</div>
+          </div>
+        </div>`;
+      })()}
       <div class="tbl-wrap"><table>
         <thead><tr>${th('入口')}${th('點擊占比', `該入口的 select_model 點擊 ÷ 全部入口的 select_model 點擊。整張表${recNote()}`)}${th('看到後點擊率', `該入口的點擊 ÷ 該入口被看到的次數，各入口的分母不同，請看右邊「點擊率分母」欄。整張表${recNote()}${lateStart('menu_open') || lateStart('home_section_view') ? `主選單只計 ${lateStart('menu_open') || '資料區間起'} 之後、首頁底部車款入口只計 ${lateStart('home_section_view') || '資料區間起'} 之後的資料，樣本只有數小時，數字會隨資料累積而變動。` : ''}`, 'n')}${th('點擊率分母')}</tr></thead>
         <tbody>${en.map(e => `<tr><td>${esc(e.label)}</td><td>${cellBar(e.share, maxShare, pct(e.share))}</td><td class="n">${pct(e.ctr)}</td><td class="ref">${esc(e.denom)}</td></tr>`).join('')}</tbody>

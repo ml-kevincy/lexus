@@ -33,6 +33,7 @@ SELECT
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'cta_type') AS cta_type,
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'cta_location') AS cta_location,
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'state') AS state,
+  (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'entrances') AS entrance,  -- 1＝該工作階段的第一頁（GA4 自動標記）
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'content_in_view') AS content_in_view
 FROM `{DATASET}.events_*`
 WHERE _TABLE_SUFFIX BETWEEN '{START}' AND '{END}'

@@ -203,8 +203,15 @@ def assemble(R, models_present, rec_lists, tracking):
             }
             vt = next((r for r in R['variant_total'] if r['device'] == dev and r['model'] == m), {})
             variant_total = {'saw': vt.get('saw', 0), 'used': vt.get('used', 0), 'rate': ratio(vt.get('used', 0), vt.get('saw'))}
+            lr = [r for r in R['landing'] if r['device'] == dev and r['model'] == m and r['cat'] in ('direct', 'home', 'other')]
+            lc = {r['cat']: r['n'] for r in lr}
+            lt = sum(lc.values())
+            landing = {'direct': ratio(lc.get('direct', 0), lt), 'home': ratio(lc.get('home', 0), lt), 'other': ratio(lc.get('other', 0), lt), 'n': lt}
+            if m == 'all' and dev == 'all':  # most common landing pages inside "other" (for the write-up)
+                tops = sorted((r for r in R['landing'] if r['cat'] == 'other_path'), key=lambda r: -r['n'])[:6]
+                landing['other_top'] = [{'path': r['lpath'], 'n': r['n'], 'share': ratio(r['n'], lt)} for r in tops]
             models[m] = {'units': units, 'sections': sections, 'feature': feature, 'order': order, 'cta': cta,
-                         'variant_total': variant_total}
+                         'variant_total': variant_total, 'landing': landing}
         # 7.1 spec switch
         sp = {r['k']: r['n'] for r in R['spec'] if r['device'] == dev}
         spec = {'on': sp.get('on', 0), 'off': sp.get('off', 0),
@@ -242,7 +249,8 @@ def assemble(R, models_present, rec_lists, tracking):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--start', default='20261111')
-    ap.add_argument('--end', default='20261210')
+    ap.add_argument('--end', default='20261210', help='last day to include (clipped to the latest table)')
+    ap.add_argument('--planned-end', default='20261210', help='end of the pre-test period, shown on the report')
     ap.add_argument('--refresh-recommend', action='store_true')
     ap.add_argument('--recommend-from', default='20261117', help='first full day after the 為您推薦 tracking fix (Taipei time)')
     args = ap.parse_args()
@@ -261,7 +269,7 @@ def main():
 
     live = go_live_times(make_base('TRUE'))
     print('Go-live (µs):', live, file=sys.stderr)
-    names = ['overview', 'home', 'hero', 'entries', 'feature', 'misclick', 'order', 'cta', 'spec', 'recommend', 'variant_total']
+    names = ['overview', 'home', 'hero', 'entries', 'feature', 'misclick', 'order', 'cta', 'spec', 'recommend', 'variant_total', 'landing']
     # source groups: all traffic, Own Media (not paid) and Paid Media; the query set runs once per group
     groups, models_present, rec_lists, tracking = {}, None, None, None
     for sg, flt in [('all', 'TRUE'), ('own', "sg = 'own'"), ('paid', "sg = 'paid'")]:
@@ -283,7 +291,7 @@ def main():
     data = {
         'meta': {
             'sample': False, 'period': f'{fmt_day(args.start)} – {fmt_day(end)}', 'days': days,
-            'planned_end': fmt_day(args.end), 'recommend_from': fmt_day(rf), 'generated': datetime.now().strftime('%Y-%m-%d %H:%M'),
+            'planned_end': fmt_day(args.planned_end), 'recommend_from': fmt_day(rf), 'generated': datetime.now().strftime('%Y-%m-%d %H:%M'),
             'property': 'G-4DVH5EF2RM', 'host': 'www.lexus.com.tw', 'models': models_present, 'tracking': tracking,
             'tracking_since': {k: (datetime.fromtimestamp(v / 1e6, tz=timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M') if v else None)
                                for k, v in live.items()},
